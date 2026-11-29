@@ -665,10 +665,52 @@ def recebimentos(request: Request, q: str = "", status: str = "pendente", origem
 
 
 @app.get("/recebimentos/nova", response_class=HTMLResponse)
-def recebimento_nova(request: Request, user: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
-    c = Recebimento(recebida_em=config.agora(), recebido_por=user.nome or user.username, volumes=1)
+def recebimento_nova(request: Request, codigo: str = "", user: Usuario = Depends(usuario_atual),
+                     db: Session = Depends(get_db)):
+    c = Recebimento(recebida_em=config.agora(), recebido_por=user.nome or user.username, volumes=1,
+                    codigo_barras=codigo.strip().upper())
     return render(request, "recebimento_form.html", user, c=c, blocos=_mapa_blocos(db),
                   pagina="recebimentos", erro=None)
+
+
+@app.get("/api/recebimentos/codigo")
+def api_recebimento_por_codigo(codigo: str = "", user: Usuario = Depends(usuario_atual),
+                               db: Session = Depends(get_db)):
+    """Consulta rápida pelo código de barras (pop-up 'Registrar entrega')."""
+    cod = codigo.strip().upper()
+    if not cod:
+        return {"encontrados": []}
+    achados = db.scalars(select(Recebimento).where(Recebimento.codigo_barras == cod)
+                         .order_by(Recebimento.retirada_em.is_not(None), Recebimento.recebida_em.desc()).limit(10)).all()
+    if not achados and len(cod) >= 6:   # leitores às vezes acrescentam/removem caracteres
+        achados = db.scalars(select(Recebimento).where(Recebimento.codigo_barras.ilike(f"%{cod}%"))
+                             .order_by(Recebimento.retirada_em.is_not(None), Recebimento.recebida_em.desc()).limit(10)).all()
+    fmt = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else ""
+    return {"encontrados": [{
+        "id": c.id, "codigo_barras": c.codigo_barras, "destinatario": c.destinatario, "bloco_apto": c.bloco_apto,
+        "telefone": c.telefone, "descricao": c.descricao, "origem": c.origem, "volumes": c.volumes or 1,
+        "entregador": c.entregador, "observacoes": c.observacoes, "recebido_por": c.recebido_por,
+        "recebida_em": fmt(c.recebida_em), "dias": dias_pendente(c), "retirada_em": fmt(c.retirada_em),
+        "retirado_por": c.retirado_por, "entregue_por": c.entregue_por,
+        "whatsapp": link_whats(c.telefone, msg_recebimento(c)) if not c.retirada_em else "",
+    } for c in achados]}
+
+
+@app.post("/api/recebimentos/{cid}/entregar")
+def api_recebimento_entregar(cid: int, retirado_por: str = Form(""), user: Usuario = Depends(usuario_atual),
+                             db: Session = Depends(get_db)):
+    c = db.get(Recebimento, cid)
+    if not c:
+        return {"ok": False}
+    ja = bool(c.retirada_em)
+    if not ja:
+        c.retirada_em = config.agora()
+        c.entregue_por = user.nome or user.username
+        c.retirado_por = retirado_por.strip().upper()
+        registrar_log(db, user, "MODIFICACAO", "Recebimento entregue", f"{c.destinatario} ({c.bloco_apto})")
+        db.commit()
+    return {"ok": True, "ja_entregue": ja, "retirada_em": c.retirada_em.strftime("%d/%m/%Y %H:%M"),
+            "retirado_por": c.retirado_por}
 
 
 @app.get("/recebimentos/{cid}", response_class=HTMLResponse)

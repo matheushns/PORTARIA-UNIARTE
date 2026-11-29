@@ -9,7 +9,10 @@
       {% if pendentes %}<span class="badge text-bg-warning fs-6 ms-1" title="Encomendas aguardando retirada"><i class="bi bi-box-seam"></i> {{ pendentes }} aguardando retirada</span>{% endif %}</h3>
     <small class="text-muted">Encomendas recebidas na portaria e guardadas para os moradores</small>
   </div>
-  <a href="/recebimentos/nova" class="btn btn-primary shadow-sm"><i class="bi bi-plus-lg"></i> Novo recebimento</a>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-outline-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#modal-entrega"><i class="bi bi-upc-scan"></i> Registrar entrega</button>
+    <a href="/recebimentos/nova" class="btn btn-primary shadow-sm"><i class="bi bi-plus-lg"></i> Novo recebimento</a>
+  </div>
 </div>
 
 <form class="card p-3 mb-3">

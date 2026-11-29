@@ -97,6 +97,7 @@
       {% if corresp.atrasadas %}<span class="badge text-bg-danger ms-1" title="Encomendas paradas há 7 dias ou mais"><i class="bi bi-exclamation-triangle-fill"></i> {{ corresp.atrasadas }} parada{{ 's' if corresp.atrasadas > 1 }} há 7+ dias</span>{% endif %}
     </span>
     <span class="d-flex gap-2">
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-entrega"><i class="bi bi-upc-scan"></i> Registrar entrega</button>
       <a href="/recebimentos/nova" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg"></i> Novo recebimento</a>
       <a href="/recebimentos" class="btn btn-sm btn-outline-secondary">Ver todas</a>
     </span>

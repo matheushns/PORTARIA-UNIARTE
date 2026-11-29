@@ -1,0 +1,158 @@
+<!-- Pop-up "Registrar entrega": lê o código de barras e mostra o recebimento; fica aberto até clicar em Fechar. -->
+<div class="modal fade" id="modal-entrega" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="ent-titulo" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="ent-titulo"><i class="bi bi-upc-scan text-primary"></i> Registrar entrega</h5>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i> Fechar</button>
+      </div>
+      <div class="modal-body">
+        <label for="ent-codigo" class="form-label small mb-1">Código de barras</label>
+        <div class="input-group input-group-lg">
+          <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+          <input id="ent-codigo" class="form-control" placeholder="Passe o leitor na etiqueta do pacote" autocomplete="off">
+          <button type="button" class="btn btn-primary" id="ent-buscar">Buscar</button>
+        </div>
+        <div id="ent-resultado" class="mt-3"></div>
+        <div id="ent-historico" class="mt-3 d-none">
+          <div class="small text-muted fw-semibold mb-1">Lidos nesta sessão</div>
+          <ul class="list-group list-group-flush small" id="ent-lista"></ul>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <span class="small text-muted">O pop-up continua aberto para ler vários pacotes. Clique em <b>Fechar</b> quando terminar.</span>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const modalEl = document.getElementById('modal-entrega');
+  if (!modalEl) return;
+  const inp = document.getElementById('ent-codigo'), res = document.getElementById('ent-resultado');
+  const hist = document.getElementById('ent-historico'), lista = document.getElementById('ent-lista');
+  let seq = 0, houveEntrega = false;
+
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined && txt !== null) e.textContent = txt; return e; };
+  const addHist = (codigo, texto, cls) => {
+    hist.classList.remove('d-none');
+    const li = el('li', 'list-group-item d-flex justify-content-between px-0 bg-transparent');
+    li.append(el('span', '', codigo + ' — ' + texto), el('span', 'badge ' + cls, new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })));
+    lista.prepend(li);
+  };
+  const refoca = () => { inp.value = ''; inp.focus(); };
+
+  modalEl.addEventListener('shown.bs.modal', () => inp.focus());
+  modalEl.addEventListener('hidden.bs.modal', () => {
+    res.innerHTML = ''; lista.innerHTML = ''; hist.classList.add('d-none'); inp.value = '';
+    // se alguma entrega foi registrada, atualiza as telas que mostram a lista
+    if (houveEntrega && (location.pathname === '/' || location.pathname.startsWith('/recebimentos'))) location.reload();
+    houveEntrega = false;
+  });
+
+  function cartao(d, codigoLido) {
+    const entregue = !!d.retirada_em;
+    const c = el('div', 'card mb-2 border-2 ' + (entregue ? 'border-success' : 'border-warning'));
+    const b = el('div', 'card-body py-2');
+    const topo = el('div', 'd-flex justify-content-between align-items-start gap-2');
+    const esq = el('div');
+    esq.append(el('div', 'fs-5 fw-bold', d.destinatario || '—'));
+    const linha1 = el('div', 'small');
+    const apto = el('a', 'fw-semibold text-decoration-none me-2', d.bloco_apto || '—');
+    apto.href = '#'; apto.dataset.unidade = d.bloco_apto || '';
+    linha1.append(apto);
+    if (d.telefone) linha1.append(el('span', 'text-muted', d.telefone));
+    esq.append(linha1);
+    topo.append(esq, el('span', 'badge ' + (entregue ? 'text-bg-success' : 'text-bg-warning'), entregue ? 'Já entregue' : 'Aguardando retirada'));
+    b.append(topo);
+    const prod = el('div', 'mt-2');
+    prod.append(el('span', 'fw-medium', d.descricao || 'Sem descrição'));
+    if (d.volumes > 1) prod.append(el('span', 'badge text-bg-light border ms-1', d.volumes + ' volumes'));
+    if (d.origem) prod.append(el('span', 'badge text-bg-info ms-1', d.origem));
+    b.append(prod);
+    const meta = [];
+    if (d.entregador) meta.push('Trazido por: ' + d.entregador);
+    meta.push('Recebido em ' + d.recebida_em + (d.recebido_por ? ' por ' + d.recebido_por : ''));
+    if (!entregue) meta.push(d.dias === 0 ? 'chegou hoje' : ('há ' + d.dias + ' dia' + (d.dias > 1 ? 's' : '')));
+    b.append(el('div', 'small text-muted', meta.join(' · ')));
+    if (d.observacoes) b.append(el('div', 'small mt-1', 'Obs.: ' + d.observacoes));
+
+    if (entregue) {
+      b.append(el('div', 'alert alert-success py-1 px-2 mt-2 mb-0 small',
+        'Entregue em ' + d.retirada_em + (d.retirado_por ? ' para ' + d.retirado_por : '') + (d.entregue_por ? ' (porteiro: ' + d.entregue_por + ')' : '')));
+    } else {
+      const acoes = el('div', 'd-flex flex-wrap gap-2 align-items-center mt-2');
+      const quem = el('input', 'form-control form-control-sm'); quem.placeholder = 'Retirado por (opcional)'; quem.style.maxWidth = '260px';
+      const ok = el('button', 'btn btn-primary'); ok.type = 'button'; ok.innerHTML = '<i class="bi bi-check2-circle"></i> Confirmar entrega';
+      const confirmar = async () => {
+        ok.disabled = true;
+        try {
+          const fd = new FormData(); fd.append('retirado_por', quem.value);
+          const r = await fetch('/api/recebimentos/' + d.id + '/entregar', { method: 'POST', body: fd });
+          const j = await r.json();
+          houveEntrega = true;
+          acoes.replaceWith(el('div', 'alert alert-success py-1 px-2 mt-2 mb-0 small', '✔ Entrega registrada em ' + j.retirada_em + (j.retirado_por ? ' para ' + j.retirado_por : '') + '.'));
+          c.classList.replace('border-warning', 'border-success');
+          topo.lastChild.className = 'badge text-bg-success'; topo.lastChild.textContent = 'Entregue agora';
+          addHist(codigoLido, 'entregue a ' + (j.retirado_por || d.destinatario || '—'), 'text-bg-success');
+          refoca();
+        } catch (e) {
+          ok.disabled = false;
+          acoes.append(el('span', 'text-danger small', 'Erro ao registrar. Tente novamente.'));
+        }
+      };
+      ok.addEventListener('click', confirmar);
+      quem.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); confirmar(); } });
+      acoes.append(quem, ok);
+      if (d.whatsapp) {
+        const wa = el('a', 'btn btn-success btn-sm'); wa.href = d.whatsapp; wa.target = '_blank'; wa.rel = 'noopener';
+        wa.innerHTML = '<i class="bi bi-whatsapp"></i> Avisar';
+        wa.addEventListener('click', () => fetch('/recebimentos/' + d.id + '/avisar', { method: 'POST' }));
+        acoes.append(wa);
+      }
+      const ed = el('a', 'btn btn-outline-secondary btn-sm', 'Editar'); ed.href = '/recebimentos/' + d.id;
+      acoes.append(ed);
+      b.append(acoes);
+    }
+    c.append(b);
+    return c;
+  }
+
+  async function buscar() {
+    const codigo = inp.value.trim();
+    if (!codigo) return;
+    const minha = ++seq;
+    res.innerHTML = '';
+    res.append(el('div', 'text-muted small', 'Buscando ' + codigo + '...'));
+    try {
+      const r = await fetch('/api/recebimentos/codigo?codigo=' + encodeURIComponent(codigo));
+      const j = await r.json();
+      if (minha !== seq) return;
+      res.innerHTML = '';
+      if (!j.encontrados.length) {
+        const a = el('div', 'alert alert-warning mb-0');
+        a.append(el('div', 'fw-semibold', 'Nenhum recebimento com o código ' + codigo + '.'));
+        const link = el('a', 'btn btn-sm btn-warning mt-2', 'Cadastrar novo recebimento com este código');
+        link.href = '/recebimentos/nova?codigo=' + encodeURIComponent(codigo);
+        a.append(link);
+        res.append(a);
+        addHist(codigo, 'não encontrado', 'text-bg-warning');
+        refoca();
+        return;
+      }
+      j.encontrados.forEach(d => res.append(cartao(d, codigo)));
+      const pend = j.encontrados.filter(d => !d.retirada_em).length;
+      if (!pend) addHist(codigo, 'já estava entregue', 'text-bg-secondary');
+      inp.select();
+    } catch (e) {
+      if (minha !== seq) return;
+      res.innerHTML = '';
+      res.append(el('div', 'alert alert-danger mb-0', 'Erro ao consultar o banco de dados.'));
+    }
+  }
+
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } });
+  document.getElementById('ent-buscar').addEventListener('click', buscar);
+})();
+</script>
