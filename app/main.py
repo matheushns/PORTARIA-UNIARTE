@@ -677,14 +677,25 @@ def recebimento_nova(request: Request, codigo: str = "", user: Usuario = Depends
 def api_recebimento_por_codigo(codigo: str = "", user: Usuario = Depends(usuario_atual),
                                db: Session = Depends(get_db)):
     """Consulta rápida pelo código de barras (pop-up 'Registrar entrega')."""
-    cod = codigo.strip().upper()
+    cod = re.sub(r"[\x00-\x1f\x7f]", "", codigo).strip().upper()
     if not cod:
         return {"encontrados": []}
-    achados = db.scalars(select(Recebimento).where(Recebimento.codigo_barras == cod)
-                         .order_by(Recebimento.retirada_em.is_not(None), Recebimento.recebida_em.desc()).limit(10)).all()
-    if not achados and len(cod) >= 6:   # leitores às vezes acrescentam/removem caracteres
-        achados = db.scalars(select(Recebimento).where(Recebimento.codigo_barras.ilike(f"%{cod}%"))
-                             .order_by(Recebimento.retirada_em.is_not(None), Recebimento.recebida_em.desc()).limit(10)).all()
+    ordem = (Recebimento.retirada_em.is_not(None), Recebimento.recebida_em.desc())
+    achados = db.scalars(select(Recebimento).where(Recebimento.codigo_barras == cod).order_by(*ordem).limit(10)).all()
+    if not achados:   # ignora espaços/hífens e aceita que o leitor tenha acrescentado/removido caracteres
+        limpo = re.sub(r"[\s\-./]", "", cod)
+        col = func.replace(func.replace(func.replace(func.replace(Recebimento.codigo_barras, " ", ""), "-", ""), ".", ""), "/", "")
+        cond = col == limpo
+        if len(limpo) >= 6:
+            cond = or_(cond, col.ilike(f"%{limpo}%"))
+        achados = db.scalars(select(Recebimento).where(cond).order_by(*ordem).limit(10)).all()
+    if not achados and len(cod) >= 10:   # leitor leu código maior que o gravado (ex.: prefixo/sufixo extra)
+        for c in db.scalars(select(Recebimento).where(Recebimento.codigo_barras != "")
+                            .order_by(*ordem).limit(500)).all():
+            if len(c.codigo_barras) >= 6 and c.codigo_barras.upper() in cod:
+                achados.append(c)
+                if len(achados) >= 10:
+                    break
     fmt = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else ""
     return {"encontrados": [{
         "id": c.id, "codigo_barras": c.codigo_barras, "destinatario": c.destinatario, "bloco_apto": c.bloco_apto,
