@@ -92,7 +92,10 @@
         try {
           const fd = new FormData(); fd.append('retirado_por', quem.value);
           const r = await fetch('/api/recebimentos/' + d.id + '/entregar', { method: 'POST', body: fd });
+          if (r.redirected && r.url.includes('/login')) { location.href = '/login'; return; }
+          if (!r.ok) throw new Error('HTTP ' + r.status);
           const j = await r.json();
+          if (!j || !j.ok) throw new Error('Resposta inválida');
           houveEntrega = true;
           acoes.replaceWith(el('div', 'alert alert-success py-1 px-2 mt-2 mb-0 small', '✔ Entrega registrada em ' + j.retirada_em + (j.retirado_por ? ' para ' + j.retirado_por : '') + '.'));
           c.classList.replace('border-warning', 'border-success');
@@ -131,10 +134,18 @@
     res.append(el('div', 'text-muted small', 'Buscando ' + codigo + '...'));
     try {
       const r = await fetch('/api/recebimentos/codigo?codigo=' + encodeURIComponent(codigo));
+      if (r.redirected && r.url.includes('/login')) { location.href = '/login'; return; }
+      if (r.status === 404) {
+        res.innerHTML = '';
+        res.append(el('div', 'alert alert-warning mb-0', 'O servidor em execução ainda não carregou esta rota. Feche a janela do Beta e abra novamente pelo iniciar_beta.bat.'));
+        return;
+      }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
       if (minha !== seq) return;
       res.innerHTML = '';
-      if (!j.encontrados.length) {
+      const listaEncontrados = Array.isArray(j.encontrados) ? j.encontrados : [];
+      if (!listaEncontrados.length) {
         const a = el('div', 'alert alert-warning mb-0');
         a.append(el('div', 'fw-semibold', 'Nenhum recebimento com o código ' + codigo + '.'));
         const link = el('a', 'btn btn-sm btn-warning mt-2', 'Cadastrar novo recebimento com este código');
@@ -145,14 +156,14 @@
         refoca();
         return;
       }
-      j.encontrados.forEach(d => res.append(cartao(d, codigo)));
-      const pend = j.encontrados.filter(d => !d.retirada_em).length;
+      listaEncontrados.forEach(d => res.append(cartao(d, codigo)));
+      const pend = listaEncontrados.filter(d => !d.retirada_em).length;
       if (!pend) addHist(codigo, 'já estava entregue', 'text-bg-secondary');
       inp.select();
     } catch (e) {
       if (minha !== seq) return;
       res.innerHTML = '';
-      res.append(el('div', 'alert alert-danger mb-0', 'Erro ao consultar o banco de dados.'));
+      res.append(el('div', 'alert alert-danger mb-0', 'Erro ao consultar o banco de dados (' + (e && e.message ? e.message : 'falha de conexão') + ').'));
     }
   }
 
@@ -161,11 +172,9 @@
   inp.addEventListener('input', () => {
     clearTimeout(timer);
     dica.textContent = inp.value ? 'Lendo: ' + inp.value : 'Clique no campo acima (ele deve estar piscando) e passe o leitor. A busca é automática.';
-    if (inp.value.trim().length >= 5) timer = setTimeout(buscar, 600);
+    if (inp.value.trim().length >= 3) timer = setTimeout(buscar, 450);
   });
   inp.addEventListener('paste', () => setTimeout(buscar, 50));
-  // erros de script aparecem na tela (ajuda a diagnosticar)
-  window.addEventListener('error', ev => { if (modalEl.classList.contains('show')) { res.innerHTML = ''; res.append(el('div', 'alert alert-danger mb-0 small', 'Erro no pop-up: ' + ev.message)); } });
   document.getElementById('ent-buscar').addEventListener('click', buscar);
 })();
 </script>

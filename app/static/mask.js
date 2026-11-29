@@ -1,7 +1,7 @@
-/* Máscaras de digitação (sem dependências).
-   Aplicadas automaticamente pelo atributo name dos campos:
-   cpf*, telefone*/tel_residencial, placa*, rg*, bloco_apto e campos de nome (proprietario, *nome).
-   Campos que já contêm texto livre (ex.: vários telefones) ficam sem máscara para não perder dados. */
+// Máscaras de digitação (sem dependências).
+// Aplicadas automaticamente pelo atributo name dos campos:
+// cpf*, telefone* / tel_residencial, placa*, rg*, bloco_apto e campos de nome (proprietario, *nome).
+// Campos que já contêm texto livre (ex.: vários telefones) ficam sem máscara para não perder dados.
 (function () {
   const so = (v) => v.replace(/\D/g, '');
 

@@ -667,8 +667,9 @@ def recebimentos(request: Request, q: str = "", status: str = "pendente", origem
 @app.get("/recebimentos/nova", response_class=HTMLResponse)
 def recebimento_nova(request: Request, codigo: str = "", user: Usuario = Depends(usuario_atual),
                      db: Session = Depends(get_db)):
+    cod_limpo = re.sub(r"[\x00-\x1f\x7f]", "", codigo or "").strip().upper()
     c = Recebimento(recebida_em=config.agora(), recebido_por=user.nome or user.username, volumes=1,
-                    codigo_barras=codigo.strip().upper())
+                    codigo_barras=cod_limpo)
     return render(request, "recebimento_form.html", user, c=c, blocos=_mapa_blocos(db),
                   pagina="recebimentos", erro=None)
 
@@ -677,22 +678,27 @@ def recebimento_nova(request: Request, codigo: str = "", user: Usuario = Depends
 def api_recebimento_por_codigo(codigo: str = "", user: Usuario = Depends(usuario_atual),
                                db: Session = Depends(get_db)):
     """Consulta rápida pelo código de barras (pop-up 'Registrar entrega')."""
-    cod = re.sub(r"[\x00-\x1f\x7f]", "", codigo).strip().upper()
+    cod = re.sub(r"[\x00-\x1f\x7f]", "", codigo or "").strip().upper()
     if not cod:
         return {"encontrados": []}
     ordem = (Recebimento.retirada_em.is_not(None), Recebimento.recebida_em.desc())
-    achados = db.scalars(select(Recebimento).where(Recebimento.codigo_barras == cod).order_by(*ordem).limit(10)).all()
+    com_codigo = Recebimento.codigo_barras != ""
+    achados = db.scalars(select(Recebimento).where(com_codigo, Recebimento.codigo_barras == cod).order_by(*ordem).limit(10)).all()
     if not achados:   # ignora espaços/hífens e aceita que o leitor tenha acrescentado/removido caracteres
         limpo = re.sub(r"[\s\-./]", "", cod)
-        col = func.replace(func.replace(func.replace(func.replace(Recebimento.codigo_barras, " ", ""), "-", ""), ".", ""), "/", "")
-        cond = col == limpo
-        if len(limpo) >= 6:
-            cond = or_(cond, col.ilike(f"%{limpo}%"))
-        achados = db.scalars(select(Recebimento).where(cond).order_by(*ordem).limit(10)).all()
+        if limpo:
+            col = func.replace(func.replace(func.replace(func.replace(Recebimento.codigo_barras, " ", ""), "-", ""), ".", ""), "/", "")
+            cond = col == limpo
+            if len(limpo) >= 6:
+                cond = or_(cond, col.ilike(f"%{limpo}%"))
+            achados = db.scalars(select(Recebimento).where(com_codigo, cond).order_by(*ordem).limit(10)).all()
+            if not achados and limpo.isdigit() and limpo.lstrip("0"):  # diferença apenas de zeros à esquerda (ex.: EAN/UPC)
+                sem_zero = limpo.lstrip("0")
+                achados = db.scalars(select(Recebimento).where(com_codigo, func.ltrim(col, "0") == sem_zero).order_by(*ordem).limit(10)).all()
     if not achados and len(cod) >= 10:   # leitor leu código maior que o gravado (ex.: prefixo/sufixo extra)
-        for c in db.scalars(select(Recebimento).where(Recebimento.codigo_barras != "")
+        for c in db.scalars(select(Recebimento).where(com_codigo)
                             .order_by(*ordem).limit(500)).all():
-            if len(c.codigo_barras) >= 6 and c.codigo_barras.upper() in cod:
+            if len(c.codigo_barras) >= 4 and c.codigo_barras.upper() in cod:
                 achados.append(c)
                 if len(achados) >= 10:
                     break
@@ -751,7 +757,8 @@ async def recebimento_salvar(request: Request, user: Usuario = Depends(usuario_a
     for campo in ("codigo_barras", "origem", "descricao", "bloco_apto", "destinatario", "telefone",
                   "observacoes", "retirado_por", "entregador"):
         setattr(c, campo, (f.get(campo) or "").strip())
-    c.codigo_barras, c.bloco_apto, c.destinatario = c.codigo_barras.upper(), c.bloco_apto.upper(), c.destinatario.upper()
+    c.codigo_barras = re.sub(r"[\x00-\x1f\x7f]", "", c.codigo_barras).strip().upper()
+    c.bloco_apto, c.destinatario = c.bloco_apto.upper(), c.destinatario.upper()
     try:
         c.volumes = min(max(int(f.get("volumes") or 1), 1), 99)
     except ValueError:
