@@ -51,7 +51,7 @@
     <ul class="nav nav-pills flex-column gap-1 mb-auto">
       <li><a class="nav-link {{ 'active' if pagina=='painel' }}" href="/"><i class="bi bi-speedometer2"></i> Painel</a></li>
       <li><a class="nav-link {{ 'active' if pagina=='registros' }}" href="/registros"><i class="bi bi-door-open"></i> Acessos</a></li>
-      <li><a class="nav-link {{ 'active' if pagina=='correspondencias' }}" href="/correspondencias"><i class="bi bi-box-seam"></i> Correspondência</a></li>
+      <li><a class="nav-link {{ 'active' if pagina=='recebimentos' }}" href="/recebimentos"><i class="bi bi-box-seam"></i> Recebimentos</a></li>
       <li><a class="nav-link {{ 'active' if pagina=='unidades' }}" href="/unidades"><i class="bi bi-buildings"></i> Moradores</a></li>
       {% if user.admin %}<li><a class="nav-link {{ 'active' if pagina=='usuarios' }}" href="/usuarios"><i class="bi bi-people"></i> Usuários</a></li>{% endif %}
       {% if user.admin %}<li><a class="nav-link {{ 'active' if pagina=='logs' }}" href="/logs"><i class="bi bi-journal-text"></i> Logs</a></li>{% endif %}
@@ -64,8 +64,8 @@
       <a href="/registros/novo?tipo=PRESTADOR" class="btn btn-warning py-2 px-3 fw-semibold d-flex align-items-center gap-2 shadow-sm text-dark text-start">
         <i class="bi bi-tools fs-5"></i> <span>Prestador</span>
       </a>
-      <a href="/correspondencias/nova" class="btn btn-success py-2 px-3 fw-semibold d-flex align-items-center gap-2 shadow-sm text-start">
-        <i class="bi bi-envelope-paper-fill fs-5"></i> <span>Correspondência</span>
+      <a href="/recebimentos/nova" class="btn btn-success py-2 px-3 fw-semibold d-flex align-items-center gap-2 shadow-sm text-start">
+        <i class="bi bi-envelope-paper-fill fs-5"></i> <span>Recebimento</span>
       </a>
     </div>
     <hr>

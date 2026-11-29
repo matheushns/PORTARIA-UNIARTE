@@ -14,8 +14,8 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import config
 from .database import Base, SessionLocal, engine, garantir_colunas, get_db
-from .models import (LIBERACOES, ORIGENS_CORRESPONDENCIA, PARENTESCOS, TIPOS_PESSOA, TIPOS_REGISTRO,
-                     Correspondencia, LogAtividade, Pessoa, Registro, Unidade, Usuario, Veiculo)
+from .models import (LIBERACOES, ORIGENS_RECEBIMENTO, PARENTESCOS, TIPOS_PESSOA, TIPOS_REGISTRO,
+                     Recebimento, LogAtividade, Pessoa, Registro, Unidade, Usuario, Veiculo)
 from .security import hash_senha, verificar_senha
 
 APTOS_PADRAO = [f"{andar}0{num}" for andar in range(1, 5) for num in range(1, 5)]
@@ -220,17 +220,17 @@ def painel(request: Request, user: Usuario = Depends(usuario_atual), db: Session
                         .order_by(Registro.entrada.desc()).limit(50)).all()
     ultimos = db.scalars(select(Registro).order_by(Registro.entrada.desc()).limit(10)).all()
     agora = config.agora()
-    pend = Correspondencia.retirada_em.is_(None)
+    pend = Recebimento.retirada_em.is_(None)
     corresp = {
-        "pendentes": db.scalar(select(func.count(Correspondencia.id)).where(pend)) or 0,
-        "recebidas_hoje": db.scalar(select(func.count(Correspondencia.id)).where(Correspondencia.recebida_em >= hoje)) or 0,
-        "entregues_hoje": db.scalar(select(func.count(Correspondencia.id)).where(Correspondencia.retirada_em >= hoje)) or 0,
-        "atrasadas": db.scalar(select(func.count(Correspondencia.id)).where(
-            pend, Correspondencia.recebida_em < agora - timedelta(days=7))) or 0,
-        "sem_aviso": db.scalar(select(func.count(Correspondencia.id)).where(
-            pend, Correspondencia.avisado_em.is_(None))) or 0,
-        "lista": db.scalars(select(Correspondencia).where(pend)
-                            .order_by(Correspondencia.recebida_em.asc()).limit(6)).all(),
+        "pendentes": db.scalar(select(func.count(Recebimento.id)).where(pend)) or 0,
+        "recebidas_hoje": db.scalar(select(func.count(Recebimento.id)).where(Recebimento.recebida_em >= hoje)) or 0,
+        "entregues_hoje": db.scalar(select(func.count(Recebimento.id)).where(Recebimento.retirada_em >= hoje)) or 0,
+        "atrasadas": db.scalar(select(func.count(Recebimento.id)).where(
+            pend, Recebimento.recebida_em < agora - timedelta(days=7))) or 0,
+        "sem_aviso": db.scalar(select(func.count(Recebimento.id)).where(
+            pend, Recebimento.avisado_em.is_(None))) or 0,
+        "lista": db.scalars(select(Recebimento).where(pend)
+                            .order_by(Recebimento.recebida_em.asc()).limit(6)).all(),
     }
     return render(request, "painel.html", user, por_tipo=por_tipo, dentro=dentro, ultimos=ultimos,
                   total_unidades=db.scalar(select(func.count(Unidade.id))), corresp=corresp,
@@ -467,7 +467,7 @@ async def registro_salvar(request: Request, user: Usuario = Depends(usuario_atua
     porteiro = user.nome or user.username
     r = db.get(Registro, int(rid)) if rid else Registro(registrado_por=user.username, autorizado_por=porteiro)
     tipo_novo = f.get("tipo") if f.get("tipo") in TIPOS_REGISTRO else "VISITANTE"
-    if tipo_novo == "ENTREGA" and r.tipo != "ENTREGA":   # entregas agora são registradas em Correspondência
+    if tipo_novo == "ENTREGA" and r.tipo != "ENTREGA":   # entregas agora são registradas em Recebimentos
         tipo_novo = "VISITANTE"
     r.tipo = tipo_novo
     for c in ["bloco_apto", "nome", "cpf", "rg", "telefone", "empresa", "veiculo", "placa", "observacoes"]:
@@ -607,7 +607,7 @@ def logs(request: Request, aba: str = "acessos", q: str = "", pg: int = 1,
                   por_pg=por_pg, pagina="logs")
 
 
-# ------------------------------------------------------------- correspondência
+# ------------------------------------------------------------- recebimentos
 def link_whats(telefone: str, mensagem: str = "") -> str:
     """Link wa.me para celular brasileiro válido (vazio se for fixo/inválido)."""
     d = re.sub(r"\D", "", telefone or "").lstrip("0")
@@ -618,67 +618,67 @@ def link_whats(telefone: str, mensagem: str = "") -> str:
     return f"https://wa.me/{d}" + (f"?text={quote(mensagem)}" if mensagem else "")
 
 
-def msg_correspondencia(c: Correspondencia) -> str:
+def msg_recebimento(c: Recebimento) -> str:
     produto = f" {c.descricao.strip()}" if c.descricao and c.descricao.strip() else ""
     loja = f" da {c.origem.strip()}" if c.origem and c.origem.strip() else ""
     return f"Oi, sua encomenda{produto}{loja} chegou na portaria!"
 
 
-def dias_pendente(c: Correspondencia) -> int:
+def dias_pendente(c: Recebimento) -> int:
     return max((config.agora() - c.recebida_em).days, 0) if c.recebida_em else 0
 
 
-templates.env.globals.update(link_whats=link_whats, msg_correspondencia=msg_correspondencia,
-                             dias_pendente=dias_pendente, ORIGENS_CORRESPONDENCIA=ORIGENS_CORRESPONDENCIA)
+templates.env.globals.update(link_whats=link_whats, msg_recebimento=msg_recebimento,
+                             dias_pendente=dias_pendente, ORIGENS_RECEBIMENTO=ORIGENS_RECEBIMENTO)
 
 
-@app.get("/correspondencias", response_class=HTMLResponse)
-def correspondencias(request: Request, q: str = "", status: str = "pendente", origem: str = "",
+@app.get("/recebimentos", response_class=HTMLResponse)
+def recebimentos(request: Request, q: str = "", status: str = "pendente", origem: str = "",
                      de: str = "", ate: str = "", pg: int = 1, user: Usuario = Depends(usuario_atual),
                      db: Session = Depends(get_db)):
     status = status if status in ("pendente", "retirada", "todas") else "pendente"
-    stmt = select(Correspondencia)
+    stmt = select(Recebimento)
     if q.strip():
         like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(Correspondencia.destinatario.ilike(like), Correspondencia.codigo_barras.ilike(like),
-                              Correspondencia.bloco_apto.ilike(like), Correspondencia.descricao.ilike(like),
-                              Correspondencia.origem.ilike(like)))
+        stmt = stmt.where(or_(Recebimento.destinatario.ilike(like), Recebimento.codigo_barras.ilike(like),
+                              Recebimento.bloco_apto.ilike(like), Recebimento.descricao.ilike(like),
+                              Recebimento.origem.ilike(like)))
     if status == "pendente":
-        stmt = stmt.where(Correspondencia.retirada_em.is_(None))
+        stmt = stmt.where(Recebimento.retirada_em.is_(None))
     elif status == "retirada":
-        stmt = stmt.where(Correspondencia.retirada_em.is_not(None))
+        stmt = stmt.where(Recebimento.retirada_em.is_not(None))
     if origem:
-        stmt = stmt.where(Correspondencia.origem == origem)
+        stmt = stmt.where(Recebimento.origem == origem)
     d1, d2 = _parse_data(de), _parse_data(ate)
     if d1:
-        stmt = stmt.where(Correspondencia.recebida_em >= d1)
+        stmt = stmt.where(Recebimento.recebida_em >= d1)
     if d2:
-        stmt = stmt.where(Correspondencia.recebida_em < d2 + timedelta(days=1))
+        stmt = stmt.where(Recebimento.recebida_em < d2 + timedelta(days=1))
     por_pg = 30
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     pg = min(max(pg, 1), max((total + por_pg - 1) // por_pg, 1))
-    lista = db.scalars(stmt.order_by(Correspondencia.recebida_em.desc())
+    lista = db.scalars(stmt.order_by(Recebimento.recebida_em.desc())
                        .limit(por_pg).offset((pg - 1) * por_pg)).all()
-    pendentes = db.scalar(select(func.count(Correspondencia.id)).where(Correspondencia.retirada_em.is_(None)))
-    return render(request, "correspondencias.html", user, lista=lista, q=q, status=status, origem=origem,
-                  de=de, ate=ate, pg=pg, total=total, por_pg=por_pg, pendentes=pendentes, pagina="correspondencias")
+    pendentes = db.scalar(select(func.count(Recebimento.id)).where(Recebimento.retirada_em.is_(None)))
+    return render(request, "recebimentos.html", user, lista=lista, q=q, status=status, origem=origem,
+                  de=de, ate=ate, pg=pg, total=total, por_pg=por_pg, pendentes=pendentes, pagina="recebimentos")
 
 
-@app.get("/correspondencias/nova", response_class=HTMLResponse)
-def correspondencia_nova(request: Request, user: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
-    c = Correspondencia(recebida_em=config.agora(), recebido_por=user.nome or user.username, volumes=1)
-    return render(request, "correspondencia_form.html", user, c=c, blocos=_mapa_blocos(db),
-                  pagina="correspondencias", erro=None)
+@app.get("/recebimentos/nova", response_class=HTMLResponse)
+def recebimento_nova(request: Request, user: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
+    c = Recebimento(recebida_em=config.agora(), recebido_por=user.nome or user.username, volumes=1)
+    return render(request, "recebimento_form.html", user, c=c, blocos=_mapa_blocos(db),
+                  pagina="recebimentos", erro=None)
 
 
-@app.get("/correspondencias/{cid}", response_class=HTMLResponse)
-def correspondencia_editar(cid: int, request: Request, user: Usuario = Depends(usuario_atual),
+@app.get("/recebimentos/{cid}", response_class=HTMLResponse)
+def recebimento_editar(cid: int, request: Request, user: Usuario = Depends(usuario_atual),
                            db: Session = Depends(get_db)):
-    c = db.get(Correspondencia, cid)
+    c = db.get(Recebimento, cid)
     if not c:
-        return RedirectResponse("/correspondencias", status_code=303)
-    return render(request, "correspondencia_form.html", user, c=c, blocos=_mapa_blocos(db),
-                  pagina="correspondencias", erro=None)
+        return RedirectResponse("/recebimentos", status_code=303)
+    return render(request, "recebimento_form.html", user, c=c, blocos=_mapa_blocos(db),
+                  pagina="recebimentos", erro=None)
 
 
 def _dt_local(valor):
@@ -688,13 +688,13 @@ def _dt_local(valor):
         return None
 
 
-@app.post("/correspondencias/salvar")
-async def correspondencia_salvar(request: Request, user: Usuario = Depends(usuario_atual),
+@app.post("/recebimentos/salvar")
+async def recebimento_salvar(request: Request, user: Usuario = Depends(usuario_atual),
                                  db: Session = Depends(get_db)):
     f = await request.form()
     cid = f.get("id")
     novo = not cid
-    c = db.get(Correspondencia, int(cid)) if cid else Correspondencia(recebido_por=user.nome or user.username)
+    c = db.get(Recebimento, int(cid)) if cid else Recebimento(recebido_por=user.nome or user.username)
     for campo in ("codigo_barras", "origem", "descricao", "bloco_apto", "destinatario", "telefone",
                   "observacoes", "retirado_por", "entregador"):
         setattr(c, campo, (f.get(campo) or "").strip())
@@ -712,31 +712,31 @@ async def correspondencia_salvar(request: Request, user: Usuario = Depends(usuar
     c.retirada_em = nova_retirada
     if not c.bloco_apto or not c.destinatario:
         db.expunge_all()
-        return render(request, "correspondencia_form.html", user, c=c, blocos=_mapa_blocos(db),
-                      pagina="correspondencias", erro="Informe o Bloco/Apto e o destinatário da encomenda.")
-    registrar_log(db, user, "MODIFICACAO", "Correspondência recebida" if novo else "Correspondência editada",
+        return render(request, "recebimento_form.html", user, c=c, blocos=_mapa_blocos(db),
+                      pagina="recebimentos", erro="Informe o Bloco/Apto e o destinatário da encomenda.")
+    registrar_log(db, user, "MODIFICACAO", "Recebimento registrado" if novo else "Recebimento editado",
                   f"{c.destinatario} ({c.bloco_apto}) - {c.descricao or c.origem or 'sem descrição'}")
     db.add(c)
     db.commit()
-    return RedirectResponse("/correspondencias", status_code=303)
+    return RedirectResponse("/recebimentos", status_code=303)
 
 
-@app.post("/correspondencias/{cid}/retirar")
-def correspondencia_retirar(cid: int, request: Request, retirado_por: str = Form(""),
+@app.post("/recebimentos/{cid}/retirar")
+def recebimento_retirar(cid: int, request: Request, retirado_por: str = Form(""),
                             user: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
-    c = db.get(Correspondencia, cid)
+    c = db.get(Recebimento, cid)
     if c and not c.retirada_em:
         c.retirada_em = config.agora()
         c.entregue_por = user.nome or user.username
         c.retirado_por = retirado_por.strip().upper()
-        registrar_log(db, user, "MODIFICACAO", "Correspondência entregue", f"{c.destinatario} ({c.bloco_apto})")
+        registrar_log(db, user, "MODIFICACAO", "Recebimento entregue", f"{c.destinatario} ({c.bloco_apto})")
         db.commit()
-    return RedirectResponse(request.headers.get("referer") or "/correspondencias", status_code=303)
+    return RedirectResponse(request.headers.get("referer") or "/recebimentos", status_code=303)
 
 
-@app.post("/correspondencias/{cid}/avisar")
-def correspondencia_avisar(cid: int, user: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
-    c = db.get(Correspondencia, cid)
+@app.post("/recebimentos/{cid}/avisar")
+def recebimento_avisar(cid: int, user: Usuario = Depends(usuario_atual), db: Session = Depends(get_db)):
+    c = db.get(Recebimento, cid)
     if c:
         c.avisado_em = config.agora()
         registrar_log(db, user, "MODIFICACAO", "Morador avisado (WhatsApp)", f"{c.destinatario} ({c.bloco_apto})")
@@ -744,14 +744,14 @@ def correspondencia_avisar(cid: int, user: Usuario = Depends(usuario_atual), db:
     return {"ok": True}
 
 
-@app.post("/correspondencias/{cid}/excluir")
-def correspondencia_excluir(cid: int, user: Usuario = Depends(admin_requerido), db: Session = Depends(get_db)):
-    c = db.get(Correspondencia, cid)
+@app.post("/recebimentos/{cid}/excluir")
+def recebimento_excluir(cid: int, user: Usuario = Depends(admin_requerido), db: Session = Depends(get_db)):
+    c = db.get(Recebimento, cid)
     if c:
-        registrar_log(db, user, "MODIFICACAO", "Correspondência excluída", f"{c.destinatario} ({c.bloco_apto})")
+        registrar_log(db, user, "MODIFICACAO", "Recebimento excluído", f"{c.destinatario} ({c.bloco_apto})")
         db.delete(c)
         db.commit()
-    return RedirectResponse("/correspondencias", status_code=303)
+    return RedirectResponse("/recebimentos", status_code=303)
 
 
 # --------------------------------------------------------------- atualizações

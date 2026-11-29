@@ -10,7 +10,7 @@ TIPOS_REGISTRO = {"VISITANTE": "Visitante", "PRESTADOR": "Prestador", "ENTREGA":
 PARENTESCOS = ["PAI", "MÃE", "FILHO(A)", "IRMÃ(O)", "ESPOSO(A)", "PRIMO(A)", "TIO(A)", "VÔ(Ó)",
                "SOGRO(A)", "GENRO", "NORA", "AMIGO(A)"]
 LIBERACOES = ["LIBERADO", "NÃO LIBERADO"]
-ORIGENS_CORRESPONDENCIA = ["Mercado Livre", "Shopee", "Amazon", "Shein", "Magazine Luiza", "AliExpress",
+ORIGENS_RECEBIMENTO = ["Mercado Livre", "Shopee", "Amazon", "Shein", "Magazine Luiza", "AliExpress",
                           "Americanas", "Correios", "Transportadora", "iFood / Delivery", "Farmácia", "Outros"]
 TIPOS_PESSOA = {"MORADOR": "Morador/Inquilino", "AUTORIZADO": "Autorizado", "DIARISTA": "Diarista"}
 
@@ -131,9 +131,9 @@ class LogAtividade(Base):
     detalhe: Mapped[str] = mapped_column(String(500), default="")
 
 
-class Correspondencia(Base):
+class Recebimento(Base):
     """Encomenda recebida na portaria, guardada até a retirada pelo morador."""
-    __tablename__ = "correspondencias"
+    __tablename__ = "recebimentos"
     id: Mapped[int] = mapped_column(primary_key=True)
     recebida_em: Mapped[datetime] = mapped_column(DateTime, default=agora, index=True)
     codigo_barras: Mapped[str] = mapped_column(String(120), default="", index=True)

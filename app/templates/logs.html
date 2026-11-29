@@ -49,7 +49,7 @@
   <tr>
     <td class="text-nowrap">{{ l.quando.strftime('%d/%m/%Y %H:%M:%S') }}</td>
     <td class="fw-medium">{{ l.usuario or '—' }}</td>
-    <td>{% set neg = 'recusado' in l.acao or 'excluíd' in l.acao %}<span class="badge {{ 'text-bg-danger' if neg else ('text-bg-success' if l.acao in ('Login',) or 'criad' in l.acao else 'text-bg-secondary') }}">{{ l.acao }}</span></td>
+    <td>{% set neg = 'recusado' in l.acao or 'excluíd' in l.acao %}<span class="badge {{ 'text-bg-danger' if neg else ('text-bg-success' if l.acao in ('Login',) or 'criad' in l.acao or l.acao == 'Recebimento registrado' else 'text-bg-secondary') }}">{{ l.acao }}</span></td>
     <td class="small text-muted">{{ l.detalhe }}</td>
   </tr>
   {% else %}

@@ -4,20 +4,20 @@
 <input class="form-control" name="{{ nome }}" id="{{ nome }}" value="{{ valor or '' }}" {{ extra|safe }}></div>
 {% endmacro %}
 {% block content %}
-{% set wa = link_whats(c.telefone, msg_correspondencia(c)) if c.id else '' %}
+{% set wa = link_whats(c.telefone, msg_recebimento(c)) if c.id else '' %}
 <div class="d-flex align-items-center gap-2 mb-3">
-  <a href="/correspondencias" class="btn btn-outline-secondary btn-sm" title="Voltar para Correspondência"><i class="bi bi-arrow-left"></i> Voltar</a>
-  <h3 class="mb-0">{{ 'Editar encomenda' if c.id else 'Nova encomenda' }}</h3>
-  {% if c.id and wa %}<a href="{{ wa }}" target="_blank" rel="noopener" class="btn btn-sm btn-success ms-auto" onclick="fetch('/correspondencias/{{ c.id }}/avisar',{method:'POST'})"><i class="bi bi-whatsapp"></i> Avisar morador</a>{% endif %}
+  <a href="/recebimentos" class="btn btn-outline-secondary btn-sm" title="Voltar para Recebimentos"><i class="bi bi-arrow-left"></i> Voltar</a>
+  <h3 class="mb-0">{{ 'Editar recebimento' if c.id else 'Novo recebimento' }}</h3>
+  {% if c.id and wa %}<a href="{{ wa }}" target="_blank" rel="noopener" class="btn btn-sm btn-success ms-auto" onclick="fetch('/recebimentos/{{ c.id }}/avisar',{method:'POST'})"><i class="bi bi-whatsapp"></i> Avisar morador</a>{% endif %}
 </div>
 {% if erro %}<div class="alert alert-danger">{{ erro }}</div>{% endif %}
-<form method="post" action="/correspondencias/salvar" class="card p-3" id="form-corresp">
+<form method="post" action="/recebimentos/salvar" class="card p-3" id="form-corresp">
   {% if c.id %}<input type="hidden" name="id" value="{{ c.id }}">{% endif %}
   <div class="row g-3">
     {{ campo('codigo_barras','Código de barras (use o leitor)',c.codigo_barras,'col-md-5','autofocus autocomplete="off" placeholder="Passe o leitor na etiqueta"') }}
     <div class="col-md-4"><label class="form-label small mb-0">Origem (loja / transportadora)</label>
       <input class="form-control" name="origem" id="origem" list="lista-origens" value="{{ c.origem or '' }}" autocomplete="off" placeholder="Mercado Livre, Shopee...">
-      <datalist id="lista-origens">{% for o in ORIGENS_CORRESPONDENCIA %}<option value="{{ o }}">{% endfor %}</datalist></div>
+      <datalist id="lista-origens">{% for o in ORIGENS_RECEBIMENTO %}<option value="{{ o }}">{% endfor %}</datalist></div>
     {{ campo('volumes','Volumes',c.volumes or 1,'col-md-1','type="number" min="1" max="99"') }}
     {{ campo('recebida_em','Recebida em',c.recebida_em.strftime('%Y-%m-%dT%H:%M') if c.recebida_em,'col-md-2','type="datetime-local"') }}
     {{ campo('descricao','O que é o produto',c.descricao,'col-md-8','placeholder="Ex.: caixa média, envelope, pacote pequeno..."') }}
@@ -43,8 +43,8 @@
   </div>
   <div class="d-flex gap-2 mt-3">
     <button class="btn btn-primary"><i class="bi bi-check-lg"></i> Salvar</button>
-    <a href="/correspondencias" class="btn btn-outline-secondary">Cancelar</a>
-    {% if c.id and user.admin %}<button class="btn btn-outline-danger ms-auto" formaction="/correspondencias/{{ c.id }}/excluir" formnovalidate id="btn-excluir-corresp">Excluir</button>{% endif %}
+    <a href="/recebimentos" class="btn btn-outline-secondary">Cancelar</a>
+    {% if c.id and user.admin %}<button class="btn btn-outline-danger ms-auto" formaction="/recebimentos/{{ c.id }}/excluir" formnovalidate id="btn-excluir-corresp">Excluir</button>{% endif %}
   </div>
 </form>
 {% endblock %}
@@ -171,11 +171,11 @@ const btnExc = document.getElementById('btn-excluir-corresp');
 if (btnExc) {
   btnExc.addEventListener('click', async function (e) {
     e.preventDefault();
-    if (await confirmarBs('Tem certeza que deseja excluir este registro de encomenda?', 'Sim, excluir', true)) {
+    if (await confirmarBs('Tem certeza que deseja excluir este registro de recebimento?', 'Sim, excluir', true)) {
       const f = this.closest('form');
       f.action = this.getAttribute('formaction');
       f.noValidate = true;
-      if (window.mostrarCarregando) window.mostrarCarregando('Excluindo encomenda...');
+      if (window.mostrarCarregando) window.mostrarCarregando('Excluindo recebimento...');
       f.submit();
     }
   });

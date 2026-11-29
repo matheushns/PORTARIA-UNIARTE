@@ -5,11 +5,11 @@
 {% set fim = [pg * por_pg, total]|min %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <div>
-    <h3 class="mb-0">Correspondência <small class="text-muted fs-6">({{ total }})</small>
+    <h3 class="mb-0">Recebimentos <small class="text-muted fs-6">({{ total }})</small>
       {% if pendentes %}<span class="badge text-bg-warning fs-6 ms-1" title="Encomendas aguardando retirada"><i class="bi bi-box-seam"></i> {{ pendentes }} aguardando retirada</span>{% endif %}</h3>
     <small class="text-muted">Encomendas recebidas na portaria e guardadas para os moradores</small>
   </div>
-  <a href="/correspondencias/nova" class="btn btn-primary shadow-sm"><i class="bi bi-plus-lg"></i> Nova encomenda</a>
+  <a href="/recebimentos/nova" class="btn btn-primary shadow-sm"><i class="bi bi-plus-lg"></i> Novo recebimento</a>
 </div>
 
 <form class="card p-3 mb-3">
@@ -20,12 +20,12 @@
       <option value="retirada" {{ 'selected' if status=='retirada' }}>Já retiradas</option>
       <option value="todas" {{ 'selected' if status=='todas' }}>Todas</option></select></div>
     <div class="col-md-2"><label class="form-label small text-muted mb-1">Origem</label><select name="origem" class="form-select form-select-sm"><option value="">Todas</option>
-      {% for o in ORIGENS_CORRESPONDENCIA %}<option value="{{ o }}" {{ 'selected' if origem==o }}>{{ o }}</option>{% endfor %}</select></div>
+      {% for o in ORIGENS_RECEBIMENTO %}<option value="{{ o }}" {{ 'selected' if origem==o }}>{{ o }}</option>{% endfor %}</select></div>
     <div class="col-md-2"><label class="form-label small text-muted mb-1">De</label><input type="date" name="de" value="{{ de }}" class="form-control form-control-sm"></div>
     <div class="col-md-2"><label class="form-label small text-muted mb-1">Até</label><input type="date" name="ate" value="{{ ate }}" class="form-control form-control-sm"></div>
     <div class="col d-flex gap-1">
       <button class="btn btn-sm btn-primary flex-grow-1" title="Filtrar"><i class="bi bi-funnel-fill"></i></button>
-      {% if q or origem or de or ate or status != 'pendente' %}<a href="/correspondencias" class="btn btn-sm btn-outline-secondary" title="Limpar filtros"><i class="bi bi-x-lg"></i></a>{% endif %}
+      {% if q or origem or de or ate or status != 'pendente' %}<a href="/recebimentos" class="btn btn-sm btn-outline-secondary" title="Limpar filtros"><i class="bi bi-x-lg"></i></a>{% endif %}
     </div>
   </div>
 </form>
@@ -33,7 +33,7 @@
 {% macro paginacao() %}
 {% set base = '?q=' ~ (q|urlencode) ~ '&status=' ~ status ~ '&origem=' ~ (origem|urlencode) ~ '&de=' ~ de ~ '&ate=' ~ ate ~ '&pg=' %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-2">
-  <small class="text-muted">{% if total %}Mostrando {{ ini }}–{{ fim }} de {{ total }} encomendas{% else %}Nenhuma encomenda{% endif %}</small>
+  <small class="text-muted">{% if total %}Mostrando {{ ini }}–{{ fim }} de {{ total }} recebimentos{% else %}Nenhum recebimento{% endif %}</small>
   {% if paginas > 1 %}
   <nav aria-label="Paginação"><ul class="pagination pagination-sm mb-0">
     <li class="page-item {{ 'disabled' if pg <= 1 }}"><a class="page-link" href="{{ base }}{{ pg - 1 }}">&laquo;</a></li>
@@ -55,7 +55,7 @@
   <thead><tr><th>Recebida</th><th>Apto</th><th>Destinatário</th><th>Produto</th><th>Recebido por</th><th>Situação</th><th class="text-end">Ações</th></tr></thead>
   <tbody>
   {% for c in lista %}
-  {% set wa = link_whats(c.telefone, msg_correspondencia(c)) %}
+  {% set wa = link_whats(c.telefone, msg_recebimento(c)) %}
   <tr>
     <td class="text-nowrap">
       <div class="fw-medium">{{ c.recebida_em.strftime('%d/%m/%Y') }}</div>
@@ -83,15 +83,15 @@
     </td>
     <td class="text-end text-nowrap">
       {% if not c.retirada_em %}
-        {% if wa %}<a href="{{ wa }}" target="_blank" rel="noopener" class="btn btn-sm btn-success py-0" title="Avisar o morador no WhatsApp" onclick="fetch('/correspondencias/{{ c.id }}/avisar',{method:'POST'})"><i class="bi bi-whatsapp"></i></a>
+        {% if wa %}<a href="{{ wa }}" target="_blank" rel="noopener" class="btn btn-sm btn-success py-0" title="Avisar o morador no WhatsApp" onclick="fetch('/recebimentos/{{ c.id }}/avisar',{method:'POST'})"><i class="bi bi-whatsapp"></i></a>
         {% else %}<span class="btn btn-sm btn-outline-secondary py-0 disabled" title="Sem celular válido para WhatsApp"><i class="bi bi-whatsapp"></i></span>{% endif %}
-        <form method="post" action="/correspondencias/{{ c.id }}/retirar" class="d-inline" data-confirm="Confirmar a entrega da encomenda de {{ c.destinatario }}?" data-confirm-btn="Registrar entrega"><button class="btn btn-sm btn-primary py-0" title="Registrar entrega ao morador"><i class="bi bi-box-arrow-right"></i> Entregar</button></form>
+        <form method="post" action="/recebimentos/{{ c.id }}/retirar" class="d-inline" data-confirm="Confirmar a entrega da encomenda de {{ c.destinatario }}?" data-confirm-btn="Registrar entrega"><button class="btn btn-sm btn-primary py-0" title="Registrar entrega ao morador"><i class="bi bi-box-arrow-right"></i> Entregar</button></form>
       {% endif %}
-      <a href="/correspondencias/{{ c.id }}" class="btn btn-sm btn-outline-secondary py-0" title="Editar"><i class="bi bi-pencil"></i></a>
+      <a href="/recebimentos/{{ c.id }}" class="btn btn-sm btn-outline-secondary py-0" title="Editar"><i class="bi bi-pencil"></i></a>
     </td>
   </tr>
   {% else %}
-  <tr><td colspan="7" class="text-center text-muted py-4">Nenhuma encomenda encontrada.</td></tr>
+  <tr><td colspan="7" class="text-center text-muted py-4">Nenhum recebimento encontrado.</td></tr>
   {% endfor %}
   </tbody>
 </table></div></div>
