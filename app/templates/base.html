@@ -56,22 +56,27 @@
       {% if user.admin %}<li><a class="nav-link {{ 'active' if pagina=='usuarios' }}" href="/usuarios"><i class="bi bi-people"></i> Usuários</a></li>{% endif %}
       {% if user.admin %}<li><a class="nav-link {{ 'active' if pagina=='logs' }}" href="/logs"><i class="bi bi-journal-text"></i> Logs</a></li>{% endif %}
     </ul>
-    <div class="sidebar-actions d-flex flex-column gap-2 mb-2">
-      <div class="text-uppercase text-white-50 fw-semibold px-1" style="font-size: .68rem; letter-spacing: .08em;">Registrar Entrada</div>
-      <a href="/registros/novo?tipo=VISITANTE" class="btn btn-primary py-2 px-3 fw-semibold d-flex align-items-center gap-2 shadow-sm text-start">
-        <i class="bi bi-person-plus-fill fs-5"></i> <span>Visitante</span>
-      </a>
-      <a href="/registros/novo?tipo=PRESTADOR" class="btn btn-warning py-2 px-3 fw-semibold d-flex align-items-center gap-2 shadow-sm text-dark text-start">
-        <i class="bi bi-tools fs-5"></i> <span>Prestador</span>
-      </a>
-      <a href="/recebimentos/nova" class="btn btn-success py-2 px-3 fw-semibold d-flex align-items-center gap-2 shadow-sm text-start">
-        <i class="bi bi-envelope-paper-fill fs-5"></i> <span>Recebimento</span>
-      </a>
-      <button type="button" class="btn btn-light py-2 px-3 fw-semibold d-flex align-items-center gap-2 shadow-sm text-start" data-bs-toggle="modal" data-bs-target="#modal-entrega">
-        <i class="bi bi-upc-scan fs-5"></i> <span>Registrar entrega</span>
-      </button>
+    <div class="sidebar-actions d-flex flex-column gap-2 mt-2 mb-2">
+      <div class="d-flex flex-column gap-2 p-2 rounded-3" style="background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.12);">
+        <div class="text-uppercase text-white-50 fw-semibold px-1" style="font-size: .66rem; letter-spacing: .08em;"><i class="bi bi-door-open me-1"></i>Registrar Entrada</div>
+        <a href="/registros/novo?tipo=VISITANTE" class="btn btn-primary py-2 px-2 fw-semibold d-flex align-items-center gap-2 shadow-sm text-start" style="font-size: .9rem;">
+          <i class="bi bi-person-plus-fill fs-6"></i> <span>Visitante</span>
+        </a>
+        <a href="/registros/novo?tipo=PRESTADOR" class="btn btn-warning py-2 px-2 fw-semibold d-flex align-items-center gap-2 shadow-sm text-dark text-start" style="font-size: .9rem;">
+          <i class="bi bi-tools fs-6"></i> <span>Prestador</span>
+        </a>
+      </div>
+      <div class="d-flex flex-column gap-2 p-2 rounded-3" style="background: rgba(0,0,0,.18); border: 1px solid rgba(255,255,255,.12);">
+        <div class="text-uppercase text-white-50 fw-semibold px-1" style="font-size: .66rem; letter-spacing: .08em;"><i class="bi bi-box-seam me-1"></i>Recebimentos</div>
+        <a href="/recebimentos/nova" class="btn btn-success py-2 px-2 fw-semibold d-flex align-items-center gap-2 shadow-sm text-start" style="font-size: .9rem;">
+          <i class="bi bi-envelope-paper-fill fs-6"></i> <span>Novo recebimento</span>
+        </a>
+        <button type="button" class="btn btn-light py-2 px-2 fw-semibold d-flex align-items-center gap-2 shadow-sm text-dark text-start" style="font-size: .9rem;" data-bs-toggle="modal" data-bs-target="#modal-entrega">
+          <i class="bi bi-upc-scan fs-6"></i> <span>Registrar entrega</span>
+        </button>
+      </div>
     </div>
-    <hr>
+    <hr class="my-2">
     <div class="sidebar-clock text-center py-2 px-2 mb-2 rounded-3" style="background: rgba(0,0,0,.22); border: 1px solid rgba(255,255,255,.12);">
       <div class="fw-bold text-white lh-1" style="font-size: 1.75rem; font-variant-numeric: tabular-nums; letter-spacing: .03em;" id="relogio-hora">--:--:--</div>
       <div class="small text-white-50 mt-1" style="font-size: .78rem;" id="relogio-data">--/--/----</div>
@@ -184,15 +189,20 @@ function frasePorFormulario(f) {
   const act = f.getAttribute('action') || location.pathname;
   const met = (f.getAttribute('method') || 'get').toLowerCase();
   if (met === 'get') {
-    return act.includes('/unidades') ? 'Buscando moradores...' : 'Filtrando acessos...';
+    if (act.includes('/unidades')) return 'Buscando moradores...';
+    if (act.includes('/recebimentos')) return 'Filtrando recebimentos...';
+    if (act.includes('/logs')) return 'Filtrando logs...';
+    return 'Filtrando acessos...';
   }
   if (act.includes('/login')) return 'Entrando no sistema...';
   if (act.includes('/logout')) return 'Encerrando sessão...';
   if (act.includes('/saida')) return 'Registrando saída...';
+  if (act.includes('/retirar')) return 'Registrando entrega...';
   if (act.includes('/unidades/') && act.includes('/excluir')) return 'Excluindo cadastro da unidade...';
   if (act.includes('/registros/') && act.includes('/excluir')) return 'Excluindo registro de acesso...';
+  if (act.includes('/recebimentos/') && act.includes('/excluir')) return 'Excluindo recebimento...';
   if (act.includes('/excluir')) return 'Excluindo registro...';
-  if (act.includes('/unidades/salvar') || act.includes('/registros/salvar')) return 'Finalizando cadastro...';
+  if (act.includes('/unidades/salvar') || act.includes('/registros/salvar') || act.includes('/recebimentos/salvar')) return 'Finalizando cadastro...';
   if (act.includes('/usuarios/salvar')) return 'Salvando usuário...';
   return 'Finalizando cadastro...';
 }
@@ -206,10 +216,14 @@ function frasePorLink(href) {
   }
   if (/^\/registros\/\d+/.test(href)) return 'Abrindo registro de acesso...';
   if (href.startsWith('/registros')) return 'Carregando Acessos...';
+  if (href.startsWith('/recebimentos/nova')) return 'Abrindo novo recebimento...';
+  if (/^\/recebimentos\/\d+/.test(href)) return 'Abrindo recebimento...';
+  if (href.startsWith('/recebimentos')) return 'Carregando Recebimentos...';
   if (href.startsWith('/unidades/nova')) return 'Abrindo novo cadastro de unidade...';
   if (/^\/unidades\/\d+/.test(href)) return 'Abrindo cadastro da unidade...';
   if (href.startsWith('/unidades')) return 'Carregando Moradores...';
   if (href.startsWith('/usuarios')) return 'Carregando Usuários...';
+  if (href.startsWith('/logs')) return 'Carregando Logs...';
   if (href.startsWith('?')) return 'Carregando registros...';
   return 'Carregando...';
 }
