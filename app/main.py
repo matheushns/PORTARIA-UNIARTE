@@ -443,7 +443,8 @@ def _mapa_blocos(db: Session) -> dict[str, list[str]]:
 def registro_novo(request: Request, tipo: str = "VISITANTE", user: Usuario = Depends(usuario_atual),
                   db: Session = Depends(get_db)):
     porteiro = user.nome or user.username
-    r = Registro(tipo=tipo if tipo in TIPOS_REGISTRO else "VISITANTE", entrada=config.agora(), autorizado_por=porteiro)
+    r = Registro(tipo=tipo if tipo in TIPOS_REGISTRO and tipo != "ENTREGA" else "VISITANTE",
+                 entrada=config.agora(), autorizado_por=porteiro)
     blocos = _mapa_blocos(db)
     return render(request, "registro_form.html", user, r=r, blocos=blocos, pagina="registros", erro=None)
 
@@ -465,7 +466,10 @@ async def registro_salvar(request: Request, user: Usuario = Depends(usuario_atua
     rid = f.get("id")
     porteiro = user.nome or user.username
     r = db.get(Registro, int(rid)) if rid else Registro(registrado_por=user.username, autorizado_por=porteiro)
-    r.tipo = f.get("tipo") if f.get("tipo") in TIPOS_REGISTRO else "VISITANTE"
+    tipo_novo = f.get("tipo") if f.get("tipo") in TIPOS_REGISTRO else "VISITANTE"
+    if tipo_novo == "ENTREGA" and r.tipo != "ENTREGA":   # entregas agora são registradas em Correspondência
+        tipo_novo = "VISITANTE"
+    r.tipo = tipo_novo
     for c in ["bloco_apto", "nome", "cpf", "rg", "telefone", "empresa", "veiculo", "placa", "observacoes"]:
         setattr(r, c, (f.get(c) or "").strip())
     if not r.autorizado_por:
@@ -692,7 +696,7 @@ async def correspondencia_salvar(request: Request, user: Usuario = Depends(usuar
     novo = not cid
     c = db.get(Correspondencia, int(cid)) if cid else Correspondencia(recebido_por=user.nome or user.username)
     for campo in ("codigo_barras", "origem", "descricao", "bloco_apto", "destinatario", "telefone",
-                  "observacoes", "retirado_por"):
+                  "observacoes", "retirado_por", "entregador"):
         setattr(c, campo, (f.get(campo) or "").strip())
     c.codigo_barras, c.bloco_apto, c.destinatario = c.codigo_barras.upper(), c.bloco_apto.upper(), c.destinatario.upper()
     try:

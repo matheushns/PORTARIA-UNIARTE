@@ -13,7 +13,7 @@
   {% if r.id %}<input type="hidden" name="id" value="{{ r.id }}">{% endif %}
   <div class="row g-3">
     <div class="col-md-3"><label class="form-label small mb-0">Tipo</label>
-      <select name="tipo" class="form-select">{% for k,v in TIPOS_REGISTRO.items() %}<option value="{{ k }}" {{ 'selected' if r.tipo==k }}>{{ v }}</option>{% endfor %}</select></div>
+      <select name="tipo" class="form-select">{% for k,v in TIPOS_REGISTRO.items() if k != 'ENTREGA' or r.tipo == 'ENTREGA' %}<option value="{{ k }}" {{ 'selected' if r.tipo==k }}>{{ v }}{{ ' (histórico — use Correspondência)' if k == 'ENTREGA' }}</option>{% endfor %}</select></div>
     {{ campo('entrada','Entrada',r.entrada.strftime('%Y-%m-%dT%H:%M') if r.entrada,'col-md-3','type="datetime-local"') }}
     {{ campo('saida','Saída',r.saida.strftime('%Y-%m-%dT%H:%M') if r.saida,'col-md-3','type="datetime-local"') }}
     <div class="col-md-3"><label class="form-label small mb-0">Bloco / Apartamento</label>

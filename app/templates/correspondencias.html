@@ -68,7 +68,7 @@
     </td>
     <td>
       <div>{{ c.descricao or '—' }}{% if c.volumes and c.volumes > 1 %} <span class="badge text-bg-light border">{{ c.volumes }} volumes</span>{% endif %}</div>
-      <div class="small text-muted">{% if c.origem %}<span class="badge text-bg-info">{{ c.origem }}</span> {% endif %}{% if c.codigo_barras %}<i class="bi bi-upc-scan"></i> {{ c.codigo_barras }}{% endif %}</div>
+      <div class="small text-muted">{% if c.origem %}<span class="badge text-bg-info">{{ c.origem }}</span> {% endif %}{% if c.codigo_barras %}<i class="bi bi-upc-scan"></i> {{ c.codigo_barras }}{% endif %}{% if c.entregador %} <i class="bi bi-truck ms-1"></i> {{ c.entregador }}{% endif %}</div>
     </td>
     <td class="small text-muted">{{ c.recebido_por or '—' }}</td>
     <td class="text-nowrap">

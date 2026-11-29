@@ -144,6 +144,7 @@ class Correspondencia(Base):
     destinatario: Mapped[str] = mapped_column(String(200), default="")
     telefone: Mapped[str] = mapped_column(String(40), default="")
     observacoes: Mapped[str] = mapped_column(Text, default="")
+    entregador: Mapped[str] = mapped_column(String(150), default="")   # quem trouxe (motoboy/empresa)
     recebido_por: Mapped[str] = mapped_column(String(120), default="")
     avisado_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     retirada_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)

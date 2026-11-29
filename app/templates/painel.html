@@ -8,7 +8,6 @@
   <div class="btn-group shadow-sm">
     <a href="/registros/novo?tipo=VISITANTE" class="btn btn-primary"><i class="bi bi-person-plus-fill me-1"></i> Visitante</a>
     <a href="/registros/novo?tipo=PRESTADOR" class="btn btn-outline-primary"><i class="bi bi-tools me-1"></i> Prestador</a>
-    <a href="/registros/novo?tipo=ENTREGA" class="btn btn-outline-primary"><i class="bi bi-box-seam me-1"></i> Entrega</a>
     <a href="/correspondencias/nova" class="btn btn-outline-primary"><i class="bi bi-envelope-paper me-1"></i> Encomenda</a>
   </div>
 </div>
@@ -29,7 +28,7 @@
   <div class="col-6 col-lg-3">
     <div class="card p-3 h-100 d-flex flex-row align-items-center gap-3">
       <div class="stat-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-truck"></i></div>
-      <div><div class="text-muted small">Prestadores / Entregas</div><div class="stat">{{ por_tipo.get('PRESTADOR',0) }} / {{ por_tipo.get('ENTREGA',0) }}</div></div>
+      <div><div class="text-muted small">Prestadores hoje</div><div class="stat">{{ por_tipo.get('PRESTADOR',0) }}</div></div>
     </div>
   </div>
   <div class="col-6 col-lg-3">

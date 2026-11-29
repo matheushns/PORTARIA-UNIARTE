@@ -20,7 +20,8 @@
       <datalist id="lista-origens">{% for o in ORIGENS_CORRESPONDENCIA %}<option value="{{ o }}">{% endfor %}</datalist></div>
     {{ campo('volumes','Volumes',c.volumes or 1,'col-md-1','type="number" min="1" max="99"') }}
     {{ campo('recebida_em','Recebida em',c.recebida_em.strftime('%Y-%m-%dT%H:%M') if c.recebida_em,'col-md-2','type="datetime-local"') }}
-    {{ campo('descricao','O que é o produto',c.descricao,'col-md-12','placeholder="Ex.: caixa média, envelope, pacote pequeno..."') }}
+    {{ campo('descricao','O que é o produto',c.descricao,'col-md-8','placeholder="Ex.: caixa média, envelope, pacote pequeno..."') }}
+    {{ campo('entregador','Trazido por (entregador / empresa)',c.entregador,'col-md-4','placeholder="Ex.: motoboy, Correios, Jadlog..."') }}
     <div class="col-md-3"><label class="form-label small mb-0">Bloco / Apartamento *</label>
       <div class="input-group">
         <select id="sel_bloco" class="form-select" required aria-label="Bloco"><option value="">Bloco</option>{% for b in blocos %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select>
