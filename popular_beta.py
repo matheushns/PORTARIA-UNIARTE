@@ -10,9 +10,11 @@ import sys
 if not os.getenv("PORTARIA_BETA"):
     sys.exit("Recusado: defina PORTARIA_BETA=1 (use popular_beta.bat). Este script é só para o banco BETA.")
 
+from datetime import timedelta
+
 from app import config  # noqa: E402  (levanta erro se não for SQLite)
 from app.database import Base, SessionLocal, engine, garantir_colunas  # noqa: E402
-from app.models import PARENTESCOS, Pessoa, Unidade, Veiculo  # noqa: E402
+from app.models import PARENTESCOS, Pessoa, Recebimento, Unidade, Veiculo  # noqa: E402
 
 if not config.DATABASE_URL.startswith("sqlite"):
     sys.exit("Recusado: banco não é SQLite.")
@@ -85,4 +87,61 @@ for bloco in range(1, 16):
         criadas += 1
 db.commit()
 print(f"Banco beta: {criadas} unidades fictícias criadas ({db.query(Unidade).count()} no total).")
+
+# Popula encomendas de teste com códigos de barras de 1 a 4 dígitos (sem duplicar códigos existentes)
+ENCOMENDAS_TESTE = [
+    # (codigo, origem, descricao, entregador, volumes, dias_atras, avisado, ja_retirado)
+    ("5", "Shopee", "Capinha de celular", "Correios", 1, 0, False, False),
+    ("9", "Mercado Livre", "Fone Bluetooth", "Envios Extra", 1, 1, True, False),
+    ("12", "Amazon", "Livros (2 unid.)", "Total Express", 1, 0, False, False),
+    ("45", "Farmácia", "Medicamentos", "Motoboy", 1, 0, True, False),
+    ("88", "Shein", "Pacote de roupas", "Anjun Express", 2, 2, False, False),
+    ("105", "Mercado Livre", "Tênis esportivo", "Mercado Envios", 1, 1, True, False),
+    ("230", "Magazine Luiza", "Cafeteira elétrica", "Magalu Entregas", 1, 3, False, False),
+    ("507", "AliExpress", "Teclado mecânico", "Correios", 1, 5, True, False),
+    ("890", "Correios", "Envelope registrado", "Correios", 1, 8, True, False),
+    ("0007", "Amazon", "Caixa média", "Loggi", 1, 0, False, False),
+    ("0042", "Shopee", "Kit cozinha", "J&T Express", 2, 2, False, False),
+    ("1001", "Mercado Livre", "Monitor 24 pol.", "Mercado Envios", 1, 0, True, False),
+    ("1024", "Amazon", "Suplementos", "Jadlog", 3, 4, False, False),
+    ("2050", "Shein", "Bolsa feminina", "Correios", 1, 9, True, False),
+    ("3310", "Magazine Luiza", "Fritadeira Air Fryer", "Transportadora", 1, 1, False, False),
+    ("4820", "iFood / Delivery", "Cesta café da manhã", "Motoboy", 1, 0, True, False),
+    ("7700", "Shopee", "Luminária de mesa", "Sequóia", 1, 11, False, False),
+    ("0099", "Mercado Livre", "Mouse sem fio", "Mercado Envios", 1, 2, True, True),
+]
+
+unidades_ativas = db.query(Unidade).filter(Unidade.ativo.is_(True)).order_by(Unidade.bloco_apto).all()
+codigos_existentes = {c for (c,) in db.query(Recebimento.codigo_barras).all() if c}
+agora_ref = config.agora()
+rec_criados = 0
+for idx, (cod, orig, desc, entr, vols, dias, avisado, retirado) in enumerate(ENCOMENDAS_TESTE):
+    if cod in codigos_existentes or not unidades_ativas:
+        continue
+    u = unidades_ativas[(idx * 7) % len(unidades_ativas)]
+    dest = u.inquilino_nome if (u.inquilino and u.inquilino_nome) else u.proprietario
+    fone = (u.inquilino_telefone if u.inquilino else u.telefone) or u.telefone
+    dt_rec = agora_ref - timedelta(days=dias, hours=(idx % 6) + 1)
+    r = Recebimento(
+        recebida_em=dt_rec,
+        codigo_barras=cod,
+        origem=orig,
+        descricao=desc,
+        volumes=vols,
+        bloco_apto=u.bloco_apto,
+        destinatario=dest,
+        telefone=fone,
+        observacoes="[TESTE] Código curto para validar leitura/busca" if dias >= 8 else "",
+        entregador=entr,
+        recebido_por="Administrador",
+        avisado_em=(dt_rec + timedelta(minutes=15)) if avisado else None,
+        retirada_em=(dt_rec + timedelta(hours=3)) if retirado else None,
+        retirado_por=dest if retirado else "",
+        entregue_por="Administrador" if retirado else "",
+    )
+    db.add(r)
+    rec_criados += 1
+
+db.commit()
+print(f"Banco beta: {rec_criados} encomendas de teste criadas ({db.query(Recebimento).count()} no total).")
 db.close()

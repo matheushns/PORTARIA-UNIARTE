@@ -123,7 +123,7 @@
     return c;
   }
 
-  async function buscar() {
+  async function buscar(manual) {
     clearTimeout(timer);
     const codigo = inp.value.replace(/[\x00-\x1f\x7f]/g, '').trim();
     if (!codigo) return;
@@ -151,14 +151,16 @@
         link.href = '/recebimentos/nova?codigo=' + encodeURIComponent(codigo);
         a.append(link);
         res.append(a);
-        addHist(codigo, 'não encontrado', 'text-bg-warning');
-        refoca();
+        if (manual) {
+          addHist(codigo, 'não encontrado', 'text-bg-warning');
+          inp.select();
+        }
         return;
       }
       listaEncontrados.forEach(d => res.append(cartao(d, codigo)));
       const pend = listaEncontrados.filter(d => !d.retirada_em).length;
-      if (!pend) addHist(codigo, 'já estava entregue', 'text-bg-secondary');
-      inp.select();
+      if (!pend && manual) addHist(codigo, 'já estava entregue', 'text-bg-secondary');
+      if (manual) inp.select();
     } catch (e) {
       if (minha !== seq) return;
       res.innerHTML = '';
@@ -167,13 +169,14 @@
   }
 
   // Leitor de código: normalmente termina com ENTER (ou TAB). Se não terminar, busca sozinho após uma pequena pausa na digitação.
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); buscar(); } });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); buscar(true); } });
   inp.addEventListener('input', () => {
     clearTimeout(timer);
+    const tam = inp.value.trim().length;
     dica.textContent = inp.value ? 'Lendo: ' + inp.value : 'Clique no campo acima (ele deve estar piscando) e passe o leitor. A busca é automática.';
-    if (inp.value.trim().length >= 3) timer = setTimeout(buscar, 450);
+    if (tam >= 1) timer = setTimeout(() => buscar(false), tam < 3 ? 650 : 450);
   });
-  inp.addEventListener('paste', () => setTimeout(buscar, 50));
-  document.getElementById('ent-buscar').addEventListener('click', buscar);
+  inp.addEventListener('paste', () => setTimeout(() => buscar(true), 50));
+  document.getElementById('ent-buscar').addEventListener('click', () => buscar(true));
 })();
 </script>
