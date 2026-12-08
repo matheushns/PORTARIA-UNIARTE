@@ -14,7 +14,7 @@ from datetime import timedelta
 
 from app import config  # noqa: E402  (levanta erro se não for SQLite)
 from app.database import Base, SessionLocal, engine, garantir_colunas  # noqa: E402
-from app.models import PARENTESCOS, Pessoa, Recebimento, Unidade, Veiculo  # noqa: E402
+from app.models import PARENTESCOS, Pessoa, Recebimento, Registro, Unidade, Veiculo  # noqa: E402
 
 if not config.DATABASE_URL.startswith("sqlite"):
     sys.exit("Recusado: banco não é SQLite.")
@@ -144,4 +144,82 @@ for idx, (cod, orig, desc, entr, vols, dias, avisado, retirado) in enumerate(ENC
 
 db.commit()
 print(f"Banco beta: {rec_criados} encomendas de teste criadas ({db.query(Recebimento).count()} no total).")
+
+# Popula registros de acesso: visitantes/prestadores ainda dentro (sem saída) + histórico já finalizado
+EMPRESAS_PRESTADOR = ["Vivo Fibra", "Claro / NET", "Eletrotécnica Luz", "Hidráulica Rápida", "Ar-Condicionado Clima",
+                      "Chaveiro 24h", "Dedetizadora Limpa", "Marcenaria Arte", "Vidraçaria Cristal"]
+cpfs_reg_existentes = {c for (c,) in db.query(Registro.cpf).all() if c}
+reg_abertos_criados = 0
+reg_fechados_criados = 0
+
+# 1) 7 acessos em aberto (precisam registrar saída — aparecem em "Dentro do condomínio agora")
+ABERTOS_SPEC = [
+    ("VISITANTE", "", True, 35),
+    ("PRESTADOR", "Vivo Fibra", True, 55),
+    ("VISITANTE", "", False, 80),
+    ("PRESTADOR", "Hidráulica Rápida", True, 115),
+    ("VISITANTE", "", True, 150),
+    ("PRESTADOR", "Ar-Condicionado Clima", False, 195),
+    ("VISITANTE", "", False, 240),
+]
+for idx, (tipo, emp, com_carro, mins_atras) in enumerate(ABERTOS_SPEC, start=1):
+    doc = f"000.900.{idx:03d}-00"
+    if doc in cpfs_reg_existentes or not unidades_ativas:
+        continue
+    u = unidades_ativas[(idx * 5) % len(unidades_ativas)]
+    mod, cor = random.choice(VEICULOS)
+    dt_ent = agora_ref - timedelta(minutes=mins_atras)
+    db.add(Registro(
+        tipo=tipo,
+        entrada=dt_ent,
+        saida=None,
+        bloco_apto=u.bloco_apto,
+        nome=nome(),
+        cpf=doc,
+        telefone=tel() if idx % 2 == 0 else "",
+        empresa=emp,
+        veiculo=f"{mod} {cor}" if com_carro else "",
+        placa=placa() if com_carro else "",
+        autorizado_por="Administrador",
+        registrado_por="admin",
+        observacoes="[TESTE] Aguardando saída" if tipo == "PRESTADOR" else "",
+    ))
+    reg_abertos_criados += 1
+
+# 2) 38 acessos já finalizados (alguns de hoje + últimos 10 dias, para testar Painel e paginação de 30/página)
+for idx in range(1, 39):
+    doc = f"000.910.{idx:03d}-00"
+    if doc in cpfs_reg_existentes or not unidades_ativas:
+        continue
+    u = unidades_ativas[(idx * 3 + 2) % len(unidades_ativas)]
+    eh_prest = (idx % 3 == 0)
+    tipo = "PRESTADOR" if eh_prest else "VISITANTE"
+    emp = EMPRESAS_PRESTADOR[idx % len(EMPRESAS_PRESTADOR)] if eh_prest else ""
+    com_carro = (idx % 2 == 0)
+    mod, cor = random.choice(VEICULOS)
+    if idx <= 8:  # acessos de hoje já concluídos
+        dt_ent = agora_ref - timedelta(minutes=40 + idx * 25)
+        duracao = timedelta(minutes=20 + (idx % 4) * 15)
+    else:  # dias anteriores
+        dt_ent = agora_ref - timedelta(days=(idx - 6) // 3 + 1, hours=idx % 8)
+        duracao = timedelta(minutes=35 + (idx % 5) * 25)
+    db.add(Registro(
+        tipo=tipo,
+        entrada=dt_ent,
+        saida=dt_ent + duracao,
+        bloco_apto=u.bloco_apto,
+        nome=nome(),
+        cpf=doc,
+        telefone=tel() if idx % 3 != 0 else "",
+        empresa=emp,
+        veiculo=f"{mod} {cor}" if com_carro else "",
+        placa=placa() if com_carro else "",
+        autorizado_por="Administrador",
+        registrado_por="admin",
+        observacoes="",
+    ))
+    reg_fechados_criados += 1
+
+db.commit()
+print(f"Banco beta: {reg_abertos_criados} acessos em aberto + {reg_fechados_criados} finalizados criados ({db.query(Registro).count()} no total).")
 db.close()
