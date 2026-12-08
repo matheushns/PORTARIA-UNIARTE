@@ -230,7 +230,7 @@ def painel(request: Request, user: Usuario = Depends(usuario_atual), db: Session
         "sem_aviso": db.scalar(select(func.count(Recebimento.id)).where(
             pend, Recebimento.avisado_em.is_(None))) or 0,
         "lista": db.scalars(select(Recebimento).where(pend)
-                            .order_by(Recebimento.recebida_em.asc()).limit(6)).all(),
+                            .order_by(Recebimento.recebida_em.asc()).limit(5)).all(),
     }
     return render(request, "painel.html", user, por_tipo=por_tipo, dentro=dentro, ultimos=ultimos,
                   total_unidades=db.scalar(select(func.count(Unidade.id))), corresp=corresp,
